@@ -1,0 +1,114 @@
+import unittest
+
+class Task:
+    def __init__(self, name, description):
+        if not name or not isinstance(name, str):
+            raise ValueError("O nome da tarefa é obrigatório.")
+        self.name = name
+        self.description = description
+        self.status = "em andamento"
+
+class ToDoList:
+    def __init__(self):
+        self.tasks = []
+
+    def _find_task(self, name):
+        for task in self.tasks:
+            if task.name == name:
+                return task
+        raise ValueError(f"Tarefa com o nome '{name}' não encontrada.")
+
+    def add_task(self, name, description):
+        if not name:
+            raise ValueError("O nome da tarefa não pode ser vazio.")
+        self.tasks.append(Task(name, description))
+        return True
+
+    def mark_as_completed(self, name):
+        task = self._find_task(name)
+        if task.status == "concluída":
+            return False
+        task.status = "concluída"
+        return True
+
+    def mark_as_in_progress(self, name):
+        task = self._find_task(name)
+        if task.status == "concluída":
+            raise ValueError("Não é possível alterar o status de uma tarefa já concluída.")
+        task.status = "em andamento"
+        return True
+
+    def edit_task(self, name, new_name, new_description):
+        task = self._find_task(name)
+        task.name = new_name
+        task.description = new_description
+        return True
+
+    def delete_task(self, name):
+        task = self._find_task(name)
+        self.tasks.remove(task)
+        return True
+
+class TestToDoList(unittest.TestCase):
+    def setUp(self):
+        self.todo_list = ToDoList()
+
+    def test_01_add_task_successfully(self):
+        self.todo_list.add_task("Implementar login", "Desenvolver a tela de autenticação.")
+        self.assertEqual(len(self.todo_list.tasks), 1)
+        self.assertEqual(self.todo_list.tasks[0].name, "Implementar login")
+        self.assertEqual(self.todo_list.tasks[0].status, "em andamento")
+
+    def test_02_add_task_with_empty_name(self):
+        with self.assertRaisesRegex(ValueError, "O nome da tarefa não pode ser vazio."):
+            self.todo_list.add_task("", "Descrição da tarefa sem nome.")
+
+    def test_03_mark_task_as_completed(self):
+        self.todo_list.add_task("Corrigir bug #123", "Resolver problema de cache.")
+        self.todo_list.mark_as_completed("Corrigir bug #123")
+        task = self.todo_list._find_task("Corrigir bug #123")
+        self.assertEqual(task.status, "concluída")
+
+    def test_04_cannot_recomplete_completed_task(self):
+        self.todo_list.add_task("Publicar versão 1.1", "Deploy em produção.")
+        self.todo_list.mark_as_completed("Publicar versão 1.1")
+        result = self.todo_list.mark_as_completed("Publicar versão 1.1")
+        self.assertFalse(result)
+
+    def test_05_mark_task_as_in_progress(self):
+        self.todo_list.add_task("Refatorar código legado", "Melhorar performance do módulo.")
+        task = self.todo_list._find_task("Refatorar código legado")
+        task.status = "pausada"
+        self.todo_list.mark_as_in_progress("Refatorar código legado")
+        self.assertEqual(task.status, "em andamento")
+
+    def test_06_cannot_set_in_progress_if_completed(self):
+        self.todo_list.add_task("Revisar Pull Request", "Analisar novo componente.")
+        self.todo_list.mark_as_completed("Revisar Pull Request")
+        with self.assertRaisesRegex(ValueError, "Não é possível alterar o status de uma tarefa já concluída."):
+            self.todo_list.mark_as_in_progress("Revisar Pull Request")
+
+    def test_07_edit_existing_task(self):
+        self.todo_list.add_task("Criar API de usuários", "Endpoint para listar.")
+        self.todo_list.edit_task("Criar API de usuários", "Atualizar API", "Adicionar paginação.")
+        edited_task = self.todo_list._find_task("Atualizar API")
+        self.assertEqual(edited_task.description, "Adicionar paginação.")
+        with self.assertRaises(ValueError):
+            self.todo_list._find_task("Criar API de usuários")
+
+    def test_08_edit_nonexistent_task(self):
+        with self.assertRaisesRegex(ValueError, "Tarefa com o nome 'Tarefa Fantasma' não encontrada."):
+            self.todo_list.edit_task("Tarefa Fantasma", "Novo Nome", "Nova Descrição")
+
+    def test_09_delete_task_successfully(self):
+        self.todo_list.add_task("Escrever testes unitários", "Cobrir 100% da classe UserService.")
+        self.assertEqual(len(self.todo_list.tasks), 1)
+        self.todo_list.delete_task("Escrever testes unitários")
+        self.assertEqual(len(self.todo_list.tasks), 0)
+
+    def test_10_delete_nonexistent_task(self):
+        with self.assertRaisesRegex(ValueError, "Tarefa com o nome 'Tarefa que nunca existiu' não encontrada."):
+            self.todo_list.delete_task("Tarefa que nunca existiu")
+
+if __name__ == '__main__':
+    unittest.main(argv=['first-arg-is-ignored'], exit=False)
